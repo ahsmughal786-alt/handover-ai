@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+  namespace: handover
+data:
+  POSTGRES_USER: handover
+  POSTGRES_DB: handover_ai_v2
+  SEED_DEMO: "true"

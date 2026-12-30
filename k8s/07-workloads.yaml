@@ -1,0 +1,70 @@
+apiVersion: batch/v1
+kind: Job
+metadata: {name: db-check, namespace: handover}
+spec:
+  backoffLimit: 6
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: check
+          image: postgres:17-alpine
+          command: [sh, -c, "until pg_isready -h db; do sleep 2; done; echo Database is reachable"]
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata: {name: db-backup, namespace: handover}
+spec:
+  schedule: "*/1 * * * *"
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: backup
+              image: postgres:17-alpine
+              envFrom: [{secretRef: {name: app-secret}}]
+              command: [sh, -c, "PGPASSWORD=$POSTGRES_PASSWORD pg_dump -h db -U handover handover_ai_v2 > /tmp/backup.sql && wc -l /tmp/backup.sql"]
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata: {name: node-monitor, namespace: handover}
+spec:
+  selector: {matchLabels: {app: node-monitor}}
+  template:
+    metadata: {labels: {app: node-monitor}}
+    spec:
+      containers:
+        - name: monitor
+          image: busybox:1.37
+          command: [sh, -c, "while true; do uptime; sleep 30; done"]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: audit, namespace: handover}
+spec:
+  clusterIP: None
+  selector: {app: audit}
+  ports: [{port: 80}]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: {name: audit, namespace: handover}
+spec:
+  serviceName: audit
+  replicas: 2
+  selector: {matchLabels: {app: audit}}
+  template:
+    metadata: {labels: {app: audit}}
+    spec:
+      containers:
+        - name: audit
+          image: busybox:1.37
+          command: [sh, -c, "while true; do echo \"$(date) $(hostname)\" >> /log/audit.log; sleep 30; done"]
+          volumeMounts: [{name: log, mountPath: /log}]
+  volumeClaimTemplates:
+    - metadata: {name: log}
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: {requests: {storage: 100Mi}}
