@@ -80,6 +80,15 @@ Created only when setup is run with `-Demo`. Use them with fictional data only.
 | Project manager | `demo.pm` | `HandoverDemo!2026` |
 | Employee | `demo.employee` | `HandoverDemo!2026` |
 
+## Run with Docker Compose
+
+Three containers: PostgreSQL, the FastAPI backend and an Nginx frontend. The local AI models are not included in these images.
+
+    cp .env.docker.example .env   # then change the values
+    docker compose up -d --build
+
+Open http://localhost:8080. Stop with docker compose down. The Docker Compose Pipeline workflow builds and tests this on every push to main.
+
 ## 🧪 Tests and CI
 
 ```powershell
